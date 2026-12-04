@@ -4,6 +4,6 @@ A React dashboard for understanding network and device signals across applicatio
 
 Run `pnpm install`, `pnpm dev`, and open the local URL. Run `pnpm test` to check logic and `pnpm build` to type-check and build. Tests require Node.js 22.18 or newer.
 
-The IP lookup runs automatically on page load; device location is checked automatically when permission was already granted, otherwise it requires an action and permission. Your IP is sent to ip-api, device coordinates to OpenStreetMap Nominatim, and DNS queries to Cloudflare. Reports are generated locally.
+The IP lookup runs automatically on page load; device location is checked automatically when permission was already granted, otherwise it requires an action and permission. Your IP is sent to IPWhois, device coordinates to OpenStreetMap Nominatim, and DNS queries to Cloudflare. Reports are generated locally.
 
-The free [ip-api](https://ip-api.com/docs/api:json) endpoint only supports HTTP, is rate limited, and prohibits commercial use. Browsers block its request from HTTPS sites; production HTTPS requires an appropriately licensed HTTPS endpoint or backend integration. Device geolocation requires a secure context and permission. Public DNS may differ from your configured resolver. IP estimates and proxy detection can be inaccurate.
+The free [IPWhois endpoint](https://ipwhois.io/documentation) supports HTTPS and limits browser requests to 1,000 per day shared across the domain. Proxy detection is not included in the free tier and is shown as unavailable. Device geolocation requires a secure context and permission. Public DNS may differ from your configured resolver. IP estimates and proxy detection can be inaccurate.

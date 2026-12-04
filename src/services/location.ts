@@ -2,12 +2,14 @@ export interface LocationResult { code: string; detail: string; timezone?: strin
 
 export async function lookupIp(): Promise<LocationResult> {
   try {
-    const response = await fetch('http://ip-api.com/json/?fields=status,message,continent,countryCode,regionName,city,timezone,offset,currency,isp,org,as,asname,mobile,proxy,hosting');
-    const data: { status?: string; countryCode?: string; city?: string; timezone?: string; isp?: string; proxy?: boolean; continent?: string; regionName?: string; offset?: number; currency?: string; org?: string; as?: string; asname?: string; mobile?: boolean; hosting?: boolean } = await response.json();
-    if (!response.ok || data.status !== 'success' || !data.countryCode || !/^[A-Z]{2}$/.test(data.countryCode)) throw new Error();
-    return { code: data.countryCode, detail: [data.city, data.timezone].filter(Boolean).join(' · '), timezone: data.timezone, provider: data.isp, proxy: data.proxy, context: { Continent: data.continent, Region: data.regionName, City: data.city, 'Network UTC offset (seconds)': data.offset, Currency: data.currency, Organization: data.org, 'Autonomous system': data.as, 'AS name': data.asname, 'Mobile network': data.mobile, Hosting: data.hosting } };
-  } catch {
-    throw new Error('IP lookup unavailable. Free ip-api uses HTTP and may be blocked on HTTPS pages.');
+    const response = await fetch('https://ipwho.is/');
+    if (response.status === 429) throw new Error('IP lookup limit reached. Try again later.');
+    if (!response.ok) throw new Error('IP lookup unavailable. Check your connection and retry.');
+    const data: { success?: boolean; country_code?: string; city?: string; region?: string; continent?: string; timezone?: { id?: string; offset?: number }; connection?: { isp?: string; org?: string; asn?: number } } = await response.json();
+    if (data.success !== true || !data.country_code || !/^[A-Z]{2}$/.test(data.country_code)) throw new Error('IP lookup returned no country. Try again later.');
+    return { code: data.country_code, detail: [data.city, data.timezone?.id].filter(Boolean).join(' · '), timezone: data.timezone?.id, provider: data.connection?.isp, context: { Continent: data.continent, Region: data.region, City: data.city, 'Network UTC offset (seconds)': data.timezone?.offset, Organization: data.connection?.org, 'Autonomous system': data.connection?.asn } };
+  } catch (error) {
+    throw new Error(error instanceof Error && error.message.startsWith('IP lookup') ? error.message : 'IP lookup unavailable. Check your connection and retry.');
   }
 }
 
