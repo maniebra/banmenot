@@ -13,6 +13,19 @@ export async function lookupIp(): Promise<LocationResult> {
   }
 }
 
+export async function lookupIpLocate(): Promise<LocationResult> {
+  try {
+    const response = await fetch('https://www.iplocate.io/api/lookup/');
+    if (response.status === 429) throw new Error('IP lookup limit reached. Try again later.');
+    if (!response.ok) throw new Error('IP lookup unavailable. Check your connection and retry.');
+    const data: { country_code?: string; city?: string; subdivision?: string; continent?: string; time_zone?: string; asn?: { asn?: string; name?: string }; privacy?: { is_proxy?: boolean }; company?: { name?: string } } = await response.json();
+    if (!data.country_code || !/^[A-Z]{2}$/.test(data.country_code)) throw new Error('IP lookup returned no country. Try again later.');
+    return { code: data.country_code, detail: [data.city, data.time_zone].filter(Boolean).join(' · '), timezone: data.time_zone, provider: data.asn?.name, proxy: data.privacy?.is_proxy, context: { Continent: data.continent, Region: data.subdivision, City: data.city, Organization: data.company?.name, 'Autonomous system': data.asn?.asn } };
+  } catch (error) {
+    throw new Error(error instanceof Error && error.message.startsWith('IP lookup') ? error.message : 'IP lookup unavailable. Check your connection and retry.');
+  }
+}
+
 export async function lookupDevice(): Promise<LocationResult> {
   if (!navigator.geolocation) throw new Error('Location services are unavailable in this browser.');
   const position = await new Promise<GeolocationPosition>((resolve, reject) => {

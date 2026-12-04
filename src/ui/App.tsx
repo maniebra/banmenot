@@ -6,10 +6,13 @@ import { severity } from '../lib/severity';
 import { useClock } from '../hooks/useClock';
 import { useLocationCheck } from '../hooks/useLocationCheck';
 import { comparison, countryName } from '../lib/assessment';
-import { lookupDevice, lookupIp } from '../services/location';
+import { lookupDevice, lookupIp, lookupIpLocate } from '../services/location';
 
 export function App() {
-  const ip = useLocationCheck(lookupIp);
+  const ipWho = useLocationCheck(lookupIp);
+  const ipLocate = useLocationCheck(lookupIpLocate);
+  const [ipProvider, setIpProvider] = useState<'ipwho' | 'iplocate' | 'all'>('ipwho');
+  const ip = ipProvider === 'iplocate' || (ipProvider === 'all' && !ipWho.result.code && ipLocate.result.code) ? ipLocate : ipWho;
   const device = useLocationCheck(lookupDevice);
   const { now, zone } = useClock();
   const [domain, setDomain] = useState('example.com');
@@ -29,7 +32,10 @@ export function App() {
       void resolveDomain(next).then(addresses => setDns(addresses.join(', '))).catch((error: unknown) => setDns(error instanceof Error ? error.message : 'DNS lookup unavailable.'));
     } else setQueriedDomain(next);
   }
-  useEffect(() => { void ip.check(); }, [ip.check]);
+  useEffect(() => {
+    if (ipProvider !== 'iplocate') void ipWho.check();
+    if (ipProvider !== 'ipwho') void ipLocate.check();
+  }, [ipProvider, ipWho.check, ipLocate.check]);
   useEffect(() => {
     let active = true;
     if (navigator.permissions) {
@@ -39,12 +45,13 @@ export function App() {
     }
     return () => { active = false; };
   }, [device.check]);
-  const level = severity(ip.result.code, device.result.code);
+  const disagree = ipProvider === 'all' && !!ipWho.result.code && !!ipLocate.result.code && ipWho.result.code !== ipLocate.result.code;
+  const level = severity(disagree ? null : ip.result.code, device.result.code);
   const levelLabels = { review: 'Review · countries differ', unknown: 'Incomplete · missing location', clear: 'Locations match' };
   const descriptions = { review: 'The network and device countries differ. This can be expected when traveling or using a remote network.', unknown: 'Check both locations to compare them. No location is assumed when a check is unavailable.', clear: 'The detected network and device countries match. Other services can use different information.' };
   const title = levelLabels[level];
-  const description = descriptions[level];
-  const countries = comparison(ip.result.code, device.result.code);
+  const description = disagree ? 'IP providers reported different countries. Review both results below.' : descriptions[level];
+  const countries = comparison(disagree ? null : ip.result.code, device.result.code);
   const timezones = comparison(ip.result.timezone, zone === 'Unavailable' ? null : zone);
   const proxy = typeof ip.result.proxy === 'boolean' ? (ip.result.proxy ? 'Detected' : 'Not detected') : 'Unavailable';
   const locale = navigator.language || 'Unavailable';
@@ -54,7 +61,7 @@ export function App() {
   const localSignals = [['Browser languages', navigator.languages?.join(', ') || locale], ['Browser online', navigator.onLine ? 'Yes' : 'No'], ['Browser platform', navigator.platform || 'Unavailable'], ['Browser user agent', navigator.userAgent || 'Unavailable'], ['Screen resolution', `${screen.width} × ${screen.height}`], ['Display scale', `${window.devicePixelRatio}×`], ['Color scheme', matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light'], ['Reduced motion', matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Yes' : 'No'], ['Cookies enabled', navigator.cookieEnabled ? 'Yes' : 'No'], ['Secure context', window.isSecureContext ? 'Yes' : 'No'], ['Device UTC offset (minutes)', String(-now.getTimezoneOffset())], ['Location checks completed', `${checked} of 2`]];
   const report = [
     'Network and device report', `Generated: ${now.toLocaleString()}`, `Assessment: ${title}`, `Severity: ${levelLabels[level]}`,
-    `Network location: ${status(ip.result.code)}`, `Device location: ${status(device.result.code)}`,
+    `IP provider: ${ipProvider}`, `Network location: ${disagree ? 'Providers disagree' : status(ip.result.code)}`, ...(ipProvider === 'all' ? [`IPWhois: ${status(ipWho.result.code)}`, `IPLocate: ${status(ipLocate.result.code)}`] : []), `Device location: ${status(device.result.code)}`,
     `Public DNS (${queriedDomain}, Cloudflare A records): ${dns}`, `Country comparison: ${countries}`, `Device time zone: ${zone}`, `Network time zone: ${ip.result.timezone || 'Unavailable'}`,
     `Time zone comparison: ${timezones}`, `Proxy indicator: ${proxy}`, `Network provider: ${ip.result.provider || 'Unavailable'}`,
     ...context.map(([key, value]) => `${key}: ${value}`), ...localSignals.map(([key, value]) => `${key}: ${value}`), `Browser language: ${locale}`, `Location accuracy: ${device.result.accuracy == null ? 'Unavailable' : `${Math.round(device.result.accuracy)} m`}`,
@@ -73,8 +80,9 @@ export function App() {
       <div className="page-heading" data-enter><div><p className="eyebrow">NETWORK & DEVICE</p><h1>Connection report</h1><p>Understand the location signals associated with your connection.</p></div><button className="secondary" type="button" onClick={downloadReport}><Download size={17} aria-hidden="true" /> <span>Download report</span></button></div>
       <section className={`overview ${level}`} aria-live="polite"><div className="overview-content"><span className="overview-icon" aria-hidden="true">{level === 'review' ? <AlertTriangle size={23} /> : level === 'unknown' ? <CircleHelp size={23} /> : <Check size={23} />}</span><div><p className="eyebrow">LOCATION ASSESSMENT</p><h2>{title}</h2><p>{description}</p></div></div><div className="overview-meta"><strong>{checked} of 2</strong><span>locations checked</span></div></section>
       <section className="panel dns-card"><div><h2><Globe2 size={19} aria-hidden="true" /> Public DNS resolution</h2><p>Look up an app’s domain using Cloudflare DNS over HTTPS.</p><form className="dns-form" onSubmit={checkDomain}><label htmlFor="domain">Domain</label><div><input id="domain" value={domain} onChange={event => setDomain(event.target.value)} autoCapitalize="none" spellCheck={false} required /><button className="primary" type="submit"><Search size={16} aria-hidden="true" /> Check DNS</button></div></form></div><div className="dns-result" aria-live="polite"><span>{queriedDomain} · IPv4 records</span><strong>{dns}</strong></div></section>
-      <div className="dashboard"><section className="panel checks"><div className="panel-heading"><div><h2>Location signals</h2><p>IP lookup runs automatically when this page opens.</p></div><button className="text-button" onClick={() => void ip.check()} disabled={ip.result.state === 'loading'}><RefreshCw size={15} aria-hidden="true" /> Refresh IP</button></div>
+      <div className="dashboard"><section className="panel checks"><div className="panel-heading"><div><h2>Location signals</h2><p>The selected IP provider checks your connection automatically.</p><label className="provider-label" htmlFor="ip-provider">IP provider</label><select id="ip-provider" value={ipProvider} onChange={event => setIpProvider(event.target.value as typeof ipProvider)}><option value="ipwho">IPWhois</option><option value="iplocate">IPLocate</option><option value="all">All providers</option></select></div><button className="text-button" onClick={() => { if (ipProvider !== 'iplocate') void ipWho.check(); if (ipProvider !== 'ipwho') void ipLocate.check(); }} disabled={ip.result.state === 'loading'}><RefreshCw size={15} aria-hidden="true" /> Refresh IP</button></div>
         <div className="signal-row"><div><h3>Network location</h3><p>{ip.result.state === 'loading' ? 'Checking your IP…' : ip.result.detail || 'Estimated from your public IP address'}</p></div><div className="row-value"><strong>{ip.result.code ? countryName(ip.result.code) : ip.result.state === 'loading' ? 'Checking…' : 'Unavailable'}</strong><span>{ip.result.code ? 'Estimated from IP' : 'Check connection and retry'}</span></div></div>
+        {ipProvider === 'all' && <div className="provider-results" aria-live="polite"><span>IPWhois: {ipWho.result.code ? countryName(ipWho.result.code) : ipWho.result.state === 'loading' ? 'Checking…' : ipWho.result.detail || 'Unavailable'}</span><span>IPLocate: {ipLocate.result.code ? countryName(ipLocate.result.code) : ipLocate.result.state === 'loading' ? 'Checking…' : ipLocate.result.detail || 'Unavailable'}</span></div>}
         <div className="signal-row"><div><h3>Device location</h3><p>{device.result.detail || 'Uses browser location services with your permission.'}</p></div><div className="row-value"><strong>{device.result.code ? countryName(device.result.code) : device.result.state === 'loading' ? 'Checking…' : 'Not checked'}</strong><span>{device.result.code ? 'Estimated from device location' : 'Permission required'}</span></div></div>
         <div className="location-action"><p>With location permission, coordinates are sent to OpenStreetMap to identify your country.</p><button className="primary" onClick={() => void device.check()} disabled={device.result.state === 'loading'}><LocateFixed size={16} aria-hidden="true" />{device.result.state === 'loading' ? 'Checking…' : device.result.code || device.result.state === 'error' ? 'Check device again' : 'Check device location'}</button></div>
       </section>
@@ -82,7 +90,7 @@ export function App() {
       <details className="panel evidence"><summary>Signal details <span>Browser and network information</span></summary><dl>{[...context, ...localSignals].map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></details>
       <Commands networkTimezone={ip.result.timezone} />
       <section className="compliance"><ShieldCheck size={21} aria-hidden="true" /><div><h2>Use services responsibly</h2><p>Use services in accordance with their terms of service, location restrictions, and applicable laws and regulations.</p></div></section>
-      <section className="report"><div><p className="eyebrow">HOW TO READ THIS</p><h2>About this report</h2></div><div><p>Location and network checks provide context for troubleshooting. Different countries or time zones can have ordinary explanations; IP geolocation and proxy detection can be wrong. Individual apps may use other information.</p><p>The automatic network check sends your IP address to IPWhois. Device coordinates are sent to OpenStreetMap when you request a check or have already granted location permission. DNS queries are sent to Cloudflare. Your report is generated in your browser.</p></div></section>
+      <section className="report"><div><p className="eyebrow">HOW TO READ THIS</p><h2>About this report</h2></div><div><p>Location and network checks provide context for troubleshooting. Different countries or time zones can have ordinary explanations; IP geolocation and proxy detection can be wrong. Individual apps may use other information.</p><p>The network check sends your IP address to the selected provider (IPWhois, IPLocate, or both). Device coordinates are sent to OpenStreetMap when you request a check or have already granted location permission. DNS queries are sent to Cloudflare. Your report is generated in your browser.</p></div></section>
     </main><footer><span>Network & device diagnostics</span><span>Results are estimates</span></footer>
   </div>;
 }
