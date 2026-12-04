@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, AlertTriangle, Check, CircleHelp, Download, Globe2, LocateFixed, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { Activity, AlertTriangle, Check, CircleHelp, Download, Globe2, LocateFixed, Moon, RefreshCw, Search, ShieldCheck, Sun } from 'lucide-react';
 import { Commands } from './Commands';
 import { resolveDomain } from '../services/dns';
 import { severity } from '../lib/severity';
@@ -9,6 +9,7 @@ import { comparison, countryName } from '../lib/assessment';
 import { lookupDevice, lookupIp, lookupIpLocate } from '../services/location';
 
 export function App() {
+  const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const ipWho = useLocationCheck(lookupIp);
   const ipLocate = useLocationCheck(lookupIpLocate);
   const [ipProvider, setIpProvider] = useState<'ipwho' | 'iplocate' | 'all'>('ipwho');
@@ -74,8 +75,8 @@ export function App() {
     link.href = url; link.download = 'network-device-report.txt'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return <div className="app-shell">
-    <a className="skip-link" href="#main">Skip to content</a><header className="topbar"><a className="brand" href={import.meta.env.BASE_URL} aria-label="Banmenot home"><span className="brand-mark"><Activity size={18} aria-hidden="true" /></span> banmenot</a><span className="top-context">Connection diagnostics <span aria-hidden="true"> / </span> Report generated locally</span></header>
+  return <div className="app-shell" data-theme={dark ? 'dark' : 'light'}>
+    <a className="skip-link" href="#main">Skip to content</a><header className="topbar"><a className="brand" href={import.meta.env.BASE_URL} aria-label="Banmenot home"><span className="brand-mark"><Activity size={18} aria-hidden="true" /></span> banmenot</a><div className="header-actions"><span className="top-context">Report generated locally</span><button className="theme-toggle" type="button" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button></div></header>
     <main id="main">
       <div className="page-heading" data-enter><div><h1>Connection dashboard</h1><p>Network, device, and DNS checks in one place.</p></div><button className="secondary" type="button" onClick={downloadReport}><Download size={17} aria-hidden="true" /> <span>Download report</span></button></div>
       <section className={`overview ${level}`} aria-live="polite"><div className="overview-content"><span className="overview-icon" aria-hidden="true">{level === 'review' ? <AlertTriangle size={23} /> : level === 'unknown' ? <CircleHelp size={23} /> : <Check size={23} />}</span><div><p className="eyebrow">LOCATION ASSESSMENT</p><h2>{title}</h2><p>{description}</p></div></div><div className="overview-meta"><span>LOCATION CHECKS</span><strong>{checked}<i> / 2</i></strong><span>completed</span></div></section>
