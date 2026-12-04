@@ -43,10 +43,10 @@ export function Commands({ networkTimezone }: { networkTimezone?: string }) {
     setSystem(systems[next]);
     document.getElementById(`tab-${systems[next]}`)?.focus();
   }
-  return <details className="panel commands"><summary>System controls <span>Location, connection and clock commands</span></summary><p>Clock changes require administrator access and can affect scheduled tasks and security. Set the actual local time, then re-enable automatic synchronization if appropriate. These commands affect system settings, not application account status.</p>
+  return <section className="panel commands"><div className="tile-heading"><h2>System controls</h2><p>Location, connection and clock commands</p></div><p>Clock changes require administrator access and can affect scheduled tasks and security. Set the actual local time, then re-enable automatic synchronization if appropriate. These commands affect system settings, not application account status.</p>
     <div className="os-tabs" role="tablist" aria-label="Operating system">{systems.map(name => <button key={name} id={`tab-${name}`} type="button" role="tab" aria-selected={system === name} aria-controls="commands-panel" tabIndex={system === name ? 0 : -1} onClick={() => setSystem(name)} onKeyDown={onKeyDown}>{name}</button>)}</div>
     <div id="commands-panel" role="tabpanel" aria-labelledby={`tab-${system}`} tabIndex={0}>
     <div><p>Set the system time zone to the IP-estimated zone{networkTimezone ? ` (${networkTimezone})` : ''}. Confirm it matches your actual location before changing it{system === 'Windows' ? '; requires elevated PowerShell 7.2+ and ICU' : ''}.</p>{timezone ? <pre><code>{timezone[system]}</code></pre> : <p>No valid network time zone is available. Refresh the IP lookup to try again.</p>}</div>{commands[system].map(item => <div key={item.label}><p>{item.label}</p><pre><code>{item.code}</code></pre></div>)}</div>
     <p>Location controls can affect maps, Find My Device, automatic time zones, and other apps. Disabling GeoClue or the Windows service does not block every browser or other location provider; websites can still estimate location from your IP address. Linux commands require systemd and GeoClue. macOS and Windows Settings provide their supported device-wide controls. DNS results come from Cloudflare, not necessarily your configured local resolver. On managed devices, follow your administrator’s settings.</p>
-  </details>;
+  </section>;
 }
